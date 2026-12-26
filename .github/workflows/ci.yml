@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  contracts-and-web:
+  contracts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -17,19 +17,31 @@ jobs:
           node-version: "22"
           cache: "npm"
 
-      - name: Install root & web dependencies
-        run: |
-          npm ci
-          npm --prefix web ci
+      - name: Install contract dependencies
+        run: npm ci
 
       - name: Compile Solidity contracts
         run: npm run compile
 
       - name: Run Hardhat security, tokenomics & 1-wei fuzz tests
-        run: npm test
+        run: npm test -- --no-compile
 
       - name: Run EIP-170 size, gas & Blockaid invariant audit
-        run: npm run audit
+        run: npm run audit -- --no-compile
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web dependencies
+        run: npm --prefix web ci
 
       - name: Run open-science & Tamagotchi unit tests (Vitest)
         run: npm run web:test
