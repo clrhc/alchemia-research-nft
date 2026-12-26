@@ -62,6 +62,9 @@ interface BlueprintLotRig {
 
 interface NeighborNpcRig {
   tokenId: number;
+  layoutKey: string;
+  subtitle: string;
+  plumbobHex: string;
   name: string;
   avatar: ResearcherAvatar3D;
   homeX: number;
@@ -1786,9 +1789,16 @@ export class NeighborhoodWorld3D {
   ) {
     const npc = this.npcRigs.find((n) => n.tokenId === tokenId);
     if (!npc) return;
-    npc.avatar.setPlumbobColor(plumbobHex);
     const sub = tierLabel && tierLabel !== "Stranger" ? `${moodName} · ${tierLabel}` : moodName;
-    npc.avatar.setStatusTag(npc.name, sub, plumbobHex);
+    this.setNpcAppearance(npc, sub, plumbobHex);
+  }
+
+  private setNpcAppearance(npc: NeighborNpcRig, subtitle: string, plumbobHex: string) {
+    if (npc.subtitle === subtitle && npc.plumbobHex === plumbobHex) return;
+    npc.avatar.setPlumbobColor(plumbobHex);
+    npc.avatar.setStatusTag(npc.name, subtitle, plumbobHex);
+    npc.subtitle = subtitle;
+    npc.plumbobHex = plumbobHex;
   }
 
   private buildNeighborPlot3D(
@@ -2224,9 +2234,24 @@ export class NeighborhoodWorld3D {
   }
 
   private syncNeighborNpcs(walkablePlots: readonly NeighborhoodPlotPlacement[]) {
-    const nextKey = walkablePlots.map((p) => `${p.lab.tokenId}:${p.plotIndex}`).join(",");
-    const prevKey = this.npcRigs.map((n) => n.tokenId).join(",");
-    if (nextKey === prevKey && this.npcRigs.length === walkablePlots.length) return;
+    // Token and seed determine the avatar. Array order and the greeting pad determine its patrol.
+    const relMap = loadRelationshipsMap();
+    const next = walkablePlots.map((pl) => {
+      const { tokenId, seed } = pl.lab;
+      const layoutKey = JSON.stringify([tokenId, seed, pl.plotIndex, pl.ring, pl.visitX, pl.visitZ, pl.rotY]);
+      const status = getNeighborSimsStatus(tokenId, seed, relMap);
+      const subtitle = `${status.mood} · ${status.tier === "Stranger" ? status.traitLabel : status.tier}`;
+      return { pl, layoutKey, subtitle, plumbobHex: status.plumbobHex };
+    });
+    if (
+      next.length === this.npcRigs.length &&
+      next.every((n, i) => n.layoutKey === this.npcRigs[i].layoutKey)
+    ) {
+      next.forEach(({ subtitle, plumbobHex }, i) => {
+        this.setNpcAppearance(this.npcRigs[i], subtitle, plumbobHex);
+      });
+      return;
+    }
 
     for (const npc of this.npcRigs) {
       this.npcsGroup.remove(npc.avatar.root);
@@ -2238,18 +2263,14 @@ export class NeighborhoodWorld3D {
     }
     this.npcRigs = [];
 
-    const relMap = loadRelationshipsMap();
-    walkablePlots.forEach((pl, i) => {
+    next.forEach(({ pl, layoutKey, subtitle, plumbobHex }, i) => {
       const profile = deriveNeighborCharacterProfile(pl.lab);
-      const status = getNeighborSimsStatus(pl.lab.tokenId, pl.lab.seed, relMap);
       const avatar = new ResearcherAvatar3D(profile, {
         enablePlumbob: true,
         plumbobScale: 0.72,
-        initialPlumbobHex: status.plumbobHex
+        initialPlumbobHex: plumbobHex
       });
-      const tagSub =
-        status.tier !== "Stranger" ? `${status.mood} · ${status.tier}` : `${status.mood} · ${status.traitLabel}`;
-      avatar.setStatusTag(profile.name, tagSub, status.plumbobHex);
+      avatar.setStatusTag(profile.name, subtitle, plumbobHex);
       const homeX = pl.visitX;
       const homeZ = pl.visitZ;
 
@@ -2281,6 +2302,9 @@ export class NeighborhoodWorld3D {
       this.npcsGroup.add(avatar.root);
       this.npcRigs.push({
         tokenId: pl.lab.tokenId,
+        layoutKey,
+        subtitle,
+        plumbobHex,
         name: profile.name,
         avatar,
         homeX,
