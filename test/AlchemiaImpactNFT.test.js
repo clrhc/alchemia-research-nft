@@ -1,6 +1,6 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
-const { time } = require("@nomicfoundation/hardhat-network-helpers");
+const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
 
 describe("Alchemia Ecosystem ($ALCH Coin + Liquidity Threshold + Sims-Style Lab Sectors + Research Proofs)", function () {
   async function deployFixture(initialMaxSupply = 0n) {
@@ -58,7 +58,7 @@ describe("Alchemia Ecosystem ($ALCH Coin + Liquidity Threshold + Sims-Style Lab 
   }
 
   it("stays comfortably under Ethereum Mainnet EIP-170 24,576-byte deployed bytecode limit", async function () {
-    const { coin, renderer, contract } = await deployFixture(0n);
+    const { coin, renderer, contract } = await loadFixture(deployFixture);
     for (const [label, c] of [
       ["AlchemiaCoin", coin],
       ["AlchemiaRenderer", renderer],
@@ -71,7 +71,7 @@ describe("Alchemia Ecosystem ($ALCH Coin + Liquidity Threshold + Sims-Style Lab 
   });
 
   it("Phase 1 splits 60% research / 25% dev / 15% liquidity reserve, seeds LP at threshold, then switches to 66.67% / 33.33%", async function () {
-    const { coin, contract, minter, devWallet, lpVault, research0, mintPrice } = await deployFixture(0n);
+    const { coin, contract, minter, devWallet, lpVault, research0, mintPrice } = await loadFixture(deployFixture);
 
     await expect(
       contract.setLiquidityConfig(ethers.parseEther("0.15"), ethers.parseEther("10000000"), lpVault.address)
@@ -125,7 +125,7 @@ describe("Alchemia Ecosystem ($ALCH Coin + Liquidity Threshold + Sims-Style Lab 
   });
 
   it("enforces zero-tax standard ERC-20 transfers, immutable controller, renounced ownership safety & zero-amount guards on $ALCH", async function () {
-    const { coin, contract, owner, minter, other, research0, mintPrice } = await deployFixture(0n);
+    const { coin, contract, owner, minter, other, research0, mintPrice } = await loadFixture(deployFixture);
 
     // Mint + accrue 100 hours on Tier 1 (5 ALCH/hr -> 500 ALCH)
     await contract.connect(minter).mint(1, 0, { value: mintPrice });
@@ -168,7 +168,7 @@ describe("Alchemia Ecosystem ($ALCH Coin + Liquidity Threshold + Sims-Style Lab 
   });
 
   it("supports EIP-2612 gasless permit signatures on AlchemiaCoin ($ALCH)", async function () {
-    const { coin, contract, minter, other, mintPrice } = await deployFixture(0n);
+    const { coin, contract, minter, other, mintPrice } = await loadFixture(deployFixture);
     await contract.connect(minter).mint(1, 0, { value: mintPrice });
     await time.increase(10 * 3600);
     await contract.connect(minter).claimMinedCoins(1, 0);
@@ -206,7 +206,7 @@ describe("Alchemia Ecosystem ($ALCH Coin + Liquidity Threshold + Sims-Style Lab 
   });
 
   it("runs $ALCH mining game, enforces owner-only actions, burns 80% & routes 20% to research on room build", async function () {
-    const { coin, contract, minter, other, research0, mintPrice } = await deployFixture(0n);
+    const { coin, contract, minter, other, research0, mintPrice } = await loadFixture(deployFixture);
 
     // Mint a Tier 3 ($25) lab -> base mining rate = 15 ALCH/hour
     await contract.connect(minter).mint(1, 0, { value: mintPrice * 25n });
@@ -260,7 +260,7 @@ describe("Alchemia Ecosystem ($ALCH Coin + Liquidity Threshold + Sims-Style Lab 
   });
 
   it("anchors verifiable SHA-256 open-science protein folding proofs and caps work-unit mining bonus at +40 ALCH/hr", async function () {
-    const { contract, minter, other, mintPrice } = await deployFixture(0n);
+    const { contract, minter, other, mintPrice } = await loadFixture(deployFixture);
 
     await contract.connect(minter).mint(1, 0, { value: mintPrice });
     const rateBefore = await contract.miningRatePerHourOf(1);
@@ -287,7 +287,7 @@ describe("Alchemia Ecosystem ($ALCH Coin + Liquidity Threshold + Sims-Style Lab 
   });
 
   it("renders upgraded Swiss architectural blueprint SVG & JSON tokenURI reflecting rooms, tier & duo pet", async function () {
-    const { contract, minter, mintPrice } = await deployFixture(0n);
+    const { contract, minter, mintPrice } = await loadFixture(deployFixture);
 
     await contract.connect(minter).mint(1, 0, { value: mintPrice * 5n });
     await contract.connect(minter).buildLabSectorWithEth(1, 0, { value: mintPrice * 5n });
@@ -313,7 +313,7 @@ describe("Alchemia Ecosystem ($ALCH Coin + Liquidity Threshold + Sims-Style Lab 
   });
 
   it("supports capped/infinite supply lock, metadata freeze, pause toggle, ERC-2981 royalties & EIP-4906", async function () {
-    const { contract, minter, research0, mintPrice } = await deployFixture(0n);
+    const { contract, minter, research0, mintPrice } = await loadFixture(deployFixture);
     await contract.connect(minter).mint(2, 1, { value: mintPrice * 2n });
 
     // Cannot set cap below minted supply
@@ -359,7 +359,7 @@ describe("Alchemia Ecosystem ($ALCH Coin + Liquidity Threshold + Sims-Style Lab 
   });
 
   it("handles multi-mint remainder wei cleanly, transfer mining continuity, boostTokenImpact & negative energy ranking", async function () {
-    const { coin, contract, minter, other, devWallet, research1, mintPrice } = await deployFixture(0n);
+    const { coin, contract, minter, other, devWallet, research1, mintPrice } = await loadFixture(deployFixture);
 
     // Multi-mint 3 labs with odd wei amount (3 * mintPrice + 2 wei) -> zero wei lost to rounding
     const oddValue = mintPrice * 3n + 2n;
@@ -409,7 +409,7 @@ describe("Alchemia Ecosystem ($ALCH Coin + Liquidity Threshold + Sims-Style Lab 
   });
 
   it("exposes valid ERC-7572 on-chain contractURI JSON + SVG and emits ContractURIUpdated", async function () {
-    const { contract } = await deployFixture(0n);
+    const { contract } = await loadFixture(deployFixture);
 
     const uri = await contract.contractURI();
     expect(uri.startsWith("data:application/json;base64,")).to.equal(true);
@@ -433,7 +433,7 @@ describe("Alchemia Ecosystem ($ALCH Coin + Liquidity Threshold + Sims-Style Lab 
   });
 
   it("enforces exact mint boundary guards (0, >20, invalid cause, underpayment) and allows exact 20-lab batch mint", async function () {
-    const { contract, minter, mintPrice } = await deployFixture(0n);
+    const { contract, minter, mintPrice } = await loadFixture(deployFixture);
 
     await expect(contract.connect(minter).mint(0, 0, { value: mintPrice })).to.be.revertedWithCustomError(
       contract,
@@ -456,7 +456,7 @@ describe("Alchemia Ecosystem ($ALCH Coin + Liquidity Threshold + Sims-Style Lab 
   });
 
   it("validates ETH room build guards and full 6-room campus mining rate (sectorsMask == 63)", async function () {
-    const { contract, minter, other, mintPrice } = await deployFixture(0n);
+    const { contract, minter, other, mintPrice } = await loadFixture(deployFixture);
 
     await contract.connect(minter).mint(1, 0, { value: mintPrice }); // Tier 1 = 5 ALCH/hr base
 
@@ -487,7 +487,7 @@ describe("Alchemia Ecosystem ($ALCH Coin + Liquidity Threshold + Sims-Style Lab 
   });
 
   it("supports standard ERC20Burnable burn() & burnFrom() without hidden transfer fees", async function () {
-    const { coin, contract, minter, other, mintPrice } = await deployFixture(0n);
+    const { coin, contract, minter, other, mintPrice } = await loadFixture(deployFixture);
 
     await contract.connect(minter).mint(1, 0, { value: mintPrice });
     await time.increase(20 * 3600);
@@ -504,7 +504,7 @@ describe("Alchemia Ecosystem ($ALCH Coin + Liquidity Threshold + Sims-Style Lab 
 
   it("conserves ETH accounting to the exact 1 wei across 25 randomized odd-wei mints, upgrades, rooms & Phase 1 -> Phase 2 LP transition", async function () {
     const { contract, minter, other, devWallet, lpVault, research0, research1, research2, research3, mintPrice } =
-      await deployFixture(0n);
+      await loadFixture(deployFixture);
 
     // Lower LP threshold to 0.08 ETH so randomized sequence crosses cleanly from Phase 1 into Phase 2
     await contract.setLiquidityConfig(ethers.parseEther("0.08"), ethers.parseEther("10000000"), lpVault.address);
@@ -563,7 +563,7 @@ describe("Alchemia Ecosystem ($ALCH Coin + Liquidity Threshold + Sims-Style Lab 
   });
 
   it("supports multi-story Architect Estate expansion (coins & ETH), wardrobe/decor customization sync, town growth summary & batch snapshots", async function () {
-    const { coin, contract, minter, other, research0, mintPrice } = await deployFixture(0n);
+    const { coin, contract, minter, other, research0, mintPrice } = await loadFixture(deployFixture);
 
     // Mint 26 labs to verify Pioneer -> Boulevard -> Canal-Side -> Outer Expansion Band 0 (Skyline Heights)!
     await contract.connect(minter).mint(20, 0, { value: mintPrice * 20n });
