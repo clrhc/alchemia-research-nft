@@ -13,12 +13,11 @@ import {
   usdToEth
 } from "./web3/config";
 import {
-  fetchOnChainCollectionSnapshot,
-  fetchTokenLiveSnapshotOnChain,
   mergeMintedVessels,
   modeFromChainId,
   type MintedVessel
 } from "./web3/contractService";
+import { startViewerPolling } from "./web3/viewerPolling";
 import "./styles/global.css";
 
 function StandaloneAnimationViewer() {
@@ -63,49 +62,33 @@ function StandaloneAnimationViewer() {
 
   useEffect(() => {
     if (!contractAddress) return;
-    let active = true;
-    const poll = async () => {
-      try {
-        const [snap, collection] = await Promise.all([
-          fetchTokenLiveSnapshotOnChain(contractAddress, chainId, tokenId),
-          fetchOnChainCollectionSnapshot(contractAddress, chainId, null).catch(() => null)
-        ]);
-        if (!active) return;
-        if (collection?.vessels && collection.vessels.length > 0) {
-          setChainNeighbors((prev) => mergeMintedVessels(prev, collection.vessels!));
-        }
-        setImpact((prev) => ({
-          ...prev,
-          seed: snap.seed,
-          causeId: snap.causeId,
-          causeName: snap.causeName,
-          tokenValueUsd: Math.max(1, Math.round(ethToUsd(snap.tokenTotalValueEth))),
-          complexityTier: snap.complexityTier,
-          sectorsMask: snap.sectorsMask,
-          tokenImpactEth: snap.tokenImpactEth,
-          causeImpactEth: snap.causeImpactEth,
-          globalImpactEth: snap.globalImpactEth,
-          totalSupply: Math.max(prev.totalSupply, snap.totalSupply, collection?.totalSupply ?? 0),
-          maxSupply: snap.maxSupply,
-          reactionStage: snap.reactionStage,
-          mode: modeFromChainId(chainId),
-          lastPulseAt:
-            snap.globalImpactEth > prev.globalImpactEth ||
-            snap.sectorsMask !== prev.sectorsMask ||
-            snap.totalSupply > prev.totalSupply
-              ? Date.now()
-              : prev.lastPulseAt
-        }));
-      } catch {
-        // Keep last known state smoothly
+    return startViewerPolling(contractAddress, chainId, tokenId, (snap, collection) => {
+      if (collection?.vessels && collection.vessels.length > 0) {
+        setChainNeighbors((prev) => mergeMintedVessels(prev, collection.vessels!));
       }
-    };
-    poll();
-    const timer = window.setInterval(poll, 12000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
+      setImpact((prev) => ({
+        ...prev,
+        seed: snap.seed,
+        causeId: snap.causeId,
+        causeName: snap.causeName,
+        tokenValueUsd: Math.max(1, Math.round(ethToUsd(snap.tokenTotalValueEth))),
+        complexityTier: snap.complexityTier,
+        sectorsMask: snap.sectorsMask,
+        tokenImpactEth: snap.tokenImpactEth,
+        causeImpactEth: snap.causeImpactEth,
+        globalImpactEth: snap.globalImpactEth,
+        totalSupply: Math.max(prev.totalSupply, snap.totalSupply, collection?.totalSupply ?? 0),
+        maxSupply: snap.maxSupply,
+        reactionStage: snap.reactionStage,
+        mode: modeFromChainId(chainId),
+        lastPulseAt:
+          snap.globalImpactEth > prev.globalImpactEth ||
+          snap.sectorsMask !== prev.sectorsMask ||
+          snap.totalSupply > prev.totalSupply
+            ? Date.now()
+            : prev.lastPulseAt
+      }));
+    });
   }, [contractAddress, chainId, tokenId]);
 
   useEffect(() => {
