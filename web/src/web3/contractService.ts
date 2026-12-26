@@ -721,7 +721,17 @@ async function fetchCollectionWithProvider(
   const hasCoin = ethers.isAddress(String(coinAddr));
   const hasWallet = Boolean(walletAddress && ethers.isAddress(walletAddress));
 
-  if (hasWallet && walletAddress && supNum > 0) {
+  const recentCount = Math.min(supNum, 64);
+  for (let id = supNum; id >= Math.max(1, supNum - recentCount + 1); id--) {
+    idSet.add(id);
+  }
+  const pioneerCount = Math.min(supNum, 8);
+  for (let id = 1; id <= pioneerCount; id++) {
+    idSet.add(id);
+  }
+
+  // Enumerating wallet IDs can only add tokens outside the recent and founder ranges.
+  if (hasWallet && walletAddress && idSet.size < supNum) {
     try {
       const rawBal = (await contract.balanceOf(walletAddress)) as bigint;
       const ownedCount = Math.min(Number(rawBal), 16);
@@ -757,14 +767,6 @@ async function fetchCollectionWithProvider(
     }
   }
 
-  const recentCount = Math.min(supNum, 64);
-  for (let id = supNum; id >= Math.max(1, supNum - recentCount + 1); id--) {
-    idSet.add(id);
-  }
-  const pioneerCount = Math.min(supNum, 8);
-  for (let id = 1; id <= pioneerCount; id++) {
-    idSet.add(id);
-  }
   const ids = Array.from(idSet)
     .sort((a, b) => b - a)
     .slice(0, 72);
